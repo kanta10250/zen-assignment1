@@ -1,0 +1,27 @@
+doctype html
+html(lang="ja")
+  head
+    include includes/head.pug
+  body.container(data-bs-theme=currentTheme)
+    nav.navbar.fixed-top.bg-primary
+      div.container-fluid
+        a(href="/posts").text-light.navbar-brand.mx-auto NNチャット
+          i.bi-chat-dots-fill.ms-1
+    main
+      h1.h3.mb-4 投稿の編集
+      form(method="post" action="/posts/edit" name="message-form")
+        input(type="hidden" name="id" value=post.id)
+        input(type="hidden" name="oneTimeToken" value=oneTimeToken)
+        div.mb-3
+          label(for="content").form-label 本文
+          textarea(id="content" name="content" rows="6" required autofocus
+            class=errorMessage ? 'is-invalid' : ''
+            aria-invalid=errorMessage ? 'true' : undefined
+            aria-describedby=errorMessage ? 'content-error' : undefined).form-control= post.content
+          if errorMessage
+            div(id="content-error" role="alert").invalid-feedback= errorMessage
+          div.form-text Ctrl(Command)+Enterで保存できます
+        div.d-flex.justify-content-end.gap-2
+          a(href="/posts").btn.btn-outline-secondary キャンセル
+          button(type="submit").btn.btn-primary 保存
+    include includes/scripts.pug
