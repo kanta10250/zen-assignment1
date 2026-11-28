@@ -4,7 +4,9 @@
   "description": "NNチャット",
   "main": "index.js",
   "scripts": {
-    "test": "node --test"
+    "start": "node index.js",
+    "test": "node --test",
+    "password": "node password-generator.js"
   },
   "license": "MIT",
   "dependencies": {
