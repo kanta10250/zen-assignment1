@@ -1,22 +1,13 @@
 'use strict';
 const http = require('node:http');
-const auth = require('http-auth');
-const router = require('./lib/router');
-const { handleServerError } = require('./lib/handler-util');
+const app = require('./lib/app');
 
 const port = Number(process.env.PORT || 8003);
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error('PORT must be an integer between 1 and 65535');
 }
 
-const basic = auth.basic({
-  realm: 'Enter username and password.',
-  file: './users.htpasswd'
-});
-
-const server = http.createServer(basic.check((req, res) => {
-    router.route(req, res).catch(error => handleServerError(req, res, error));
-  }))
+const server = http.createServer(app)
   .on('error', error => {
     console.error('Server Error', error);
     process.exitCode = 1;

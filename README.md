@@ -71,6 +71,58 @@ node password-generator.js
 使用済み・期限切れのフォームは再読み込みしてください。
 同じユーザーが別タブでページを開いた場合も、最後に開いたフォームが有効になります。
 編集画面を開くと、それ以前に開いていた一覧のフォームも無効になります。
-トークンはメモリに保持するため、単一のアプリプロセスで動かす構成です。
-アプリを再起動した場合もページの再読み込みが必要です。
+トークンのハッシュと有効期限はDBに保存し、検証と消費を単一の削除クエリで行います。
+Vercelで複数のFunctionインスタンスが動く場合も、同じフォームを一度だけ使用できます。
 フォームの送信サイズは64KiBまでです。
+
+## Vercelへの公開
+
+Vercel Functionsと、NeonのPostgreSQLを使用する構成です。
+Dockerの起動には引き続き `docker compose up --build` を使用します。
+Vercelでは `api/index.js` から同じ認証・ルーター・Pug画面を呼び出します。
+
+1. Neonで公開用のPostgreSQLを作成します。
+2. Neonの直接接続URLで `DATABASE_URL` を設定し、`yarn db:push` を実行してテーブルを作成します。
+3. 下記の手順で、既存の投稿データを空の公開用DBへコピーします。
+4. VercelにこのGitHubリポジトリをインポートし、下記の環境変数を設定します。
+5. 公開するブランチを選んでデプロイします。ビルド設定は `vercel.json` にあります。
+
+| Vercelの環境変数 | 設定する値 |
+| --- | --- |
+| `DATABASE_URL` | Neonのプール接続URL。`sslmode=require` を使用し、Prisma用に `connection_limit=1` を追加 |
+| `BASIC_AUTH_USERS` | `htpasswd -nB admin` で生成する `ユーザー名:bcryptハッシュ`。複数ユーザーは改行で区切る |
+| `NODEJS_HELPERS` | `0`。既存のHTTPストリームでフォームを読み込むため |
+
+公開用の認証情報は環境変数から読み込みます。`users.htpasswd` はローカル用です。
+既存の投稿を引き続き本人が編集するには、公開用にも同じユーザー名を設定してください。
+`/` にアクセスすると `/posts` に移動します。
+ビルドではPrismaクライアントを生成します。DBの構造を変更した場合は、デプロイ前に `yarn db:push` を実行してください。
+PreviewとProductionのDBを分ける場合は、それぞれの接続先で初期化します。
+
+### ローカルの投稿データを移す
+
+ローカルDBを起動した状態で、投稿のデータとID採番用シーケンスをエクスポートします。
+`.local/` はGitとVercelへのアップロード対象から除外しています。
+
+```sh
+mkdir -p .local/backups
+docker compose exec -T db pg_dump -U postgres -d nn_chat \
+  --data-only --no-owner --no-acl --table='public."Post"' \
+  > .local/backups/posts-data.sql
+chmod 600 .local/backups/posts-data.sql
+```
+
+空の公開用DBへ、Neonの直接接続URLを使ってインポートします。
+接続URLは環境変数 `DIRECT_DATABASE_URL` に設定し、シェル履歴やGitへ保存しないでください。
+PostgreSQLの `psql` コマンドが必要です。
+
+```sh
+psql "$DIRECT_DATABASE_URL" --single-transaction --set ON_ERROR_STOP=1 \
+  --file .local/backups/posts-data.sql
+```
+
+投稿ID・投稿者・投稿日時・本文を引き継ぎます。ローカルの元データは残ります。
+インポート後は件数と内容を確認し、公開先で新しい投稿ができることも確認してください。
+使用中のフォーム用トークンはコピーせず、公開先で発行し直します。
+
+構成の判断理由は [ADR 0001](docs/adr/0001-vercel-hosting.md) に記録しています。
