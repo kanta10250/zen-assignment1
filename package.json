@@ -5,8 +5,14 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
+    "build": "prisma generate",
+    "db:push": "prisma db push",
+    "db:deploy": "node scripts/db-deploy.js",
     "test": "node --test",
     "password": "node password-generator.js"
+  },
+  "engines": {
+    "node": "22.x"
   },
   "license": "MIT",
   "dependencies": {

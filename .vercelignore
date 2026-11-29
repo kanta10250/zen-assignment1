@@ -1,0 +1,8 @@
+.env
+.env.*
+.local
+.git
+node_modules
+users.htpasswd
+Dockerfile
+compose.yaml

@@ -16,3 +16,9 @@ model Post {
   postedBy  String   @db.VarChar(255)
   createdAt DateTime @db.Timestamptz(6) @default(now())
 }
+
+model OneTimeToken {
+  user      String   @id @db.VarChar(255)
+  tokenHash String   @db.Char(64)
+  expiresAt DateTime @db.Timestamptz(6)
+}
