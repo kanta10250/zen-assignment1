@@ -77,27 +77,30 @@ Vercelで複数のFunctionインスタンスが動く場合も、同じフォー
 
 ## Vercelへの公開
 
-Vercel Functionsと、NeonのPostgreSQLを使用する構成です。
+Vercel Functionsと、SupabaseのPostgreSQLを使用する構成です。
 Dockerの起動には引き続き `docker compose up --build` を使用します。
 Vercelでは `api/index.js` から同じ認証・ルーター・Pug画面を呼び出します。
+開発用の `Dockerfile` と `compose.yaml` は `.vercelignore` で除外し、コンテナとしての自動ビルドを防ぎます。
+`.env.example` はローカルDocker用の設定例です。以下の公開用設定の実際の値は、VercelのEnvironment Variablesへ登録します。
 
-1. Neonで公開用のPostgreSQLを作成します。
-2. Neonの直接接続URLで `DATABASE_URL` を設定し、`yarn db:push` を実行してテーブルを作成します。
+1. Supabaseで公開用のPostgreSQLを作成します。
+2. Supabaseの直接接続URL（IPv4環境ではSession Poolerの5432番）を `DIRECT_DATABASE_URL` に設定し、`yarn db:deploy` でマイグレーションを適用します。初回は空のDBを使用します。
 3. 下記の手順で、既存の投稿データを空の公開用DBへコピーします。
 4. VercelにこのGitHubリポジトリをインポートし、下記の環境変数を設定します。
 5. 公開するブランチを選んでデプロイします。ビルド設定は `vercel.json` にあります。
 
 | Vercelの環境変数 | 設定する値 |
 | --- | --- |
-| `DATABASE_URL` | Neonのプール接続URL。`sslmode=require` を使用し、Prisma用に `connection_limit=1` を追加 |
+| `DATABASE_URL` | SupabaseのTransaction Pooler接続URL（6543番）。`sslmode=require&pgbouncer=true&connection_limit=1` を使用 |
 | `BASIC_AUTH_USERS` | `htpasswd -nB admin` で生成する `ユーザー名:bcryptハッシュ`。複数ユーザーは改行で区切る |
 | `NODEJS_HELPERS` | `0`。既存のHTTPストリームでフォームを読み込むため |
 
 公開用の認証情報は環境変数から読み込みます。`users.htpasswd` はローカル用です。
 既存の投稿を引き続き本人が編集するには、公開用にも同じユーザー名を設定してください。
 `/` にアクセスすると `/posts` に移動します。
-ビルドではPrismaクライアントを生成します。DBの構造を変更した場合は、デプロイ前に `yarn db:push` を実行してください。
-PreviewとProductionのDBを分ける場合は、それぞれの接続先で初期化します。
+ビルドではPrismaクライアントを生成します。公開用DBの変更履歴は `prisma/migrations` で管理し、デプロイ前に `DIRECT_DATABASE_URL` を設定した環境で `yarn db:deploy` を実行します。ローカルDockerは従来の `db push` を使用します。既存テーブルがあるDBへ初回マイグレーションを適用する場合は、リセットせずにベースライン登録を行ってください。
+PreviewとProductionでは別のDBを使用し、それぞれの接続先で初期化します。まずPreviewで投稿・編集・削除・認証を確認してから本番へ反映します。
+SupabaseはDBとして利用します。マイグレーションで両テーブルのRLSを有効にし、公開API用のポリシーは作成しません。Prismaはテーブル所有者の接続でアクセスし、編集権限はアプリ側で検証します。SupabaseのData APIを利用しない場合は無効化してください。
 
 ### ローカルの投稿データを移す
 
@@ -112,7 +115,7 @@ docker compose exec -T db pg_dump -U postgres -d nn_chat \
 chmod 600 .local/backups/posts-data.sql
 ```
 
-空の公開用DBへ、Neonの直接接続URLを使ってインポートします。
+初回マイグレーション適用済みで投稿が0件の公開用DBへ、Supabaseの直接接続URLまたはSession Pooler（5432番）を使ってインポートします。
 接続URLは環境変数 `DIRECT_DATABASE_URL` に設定し、シェル履歴やGitへ保存しないでください。
 PostgreSQLの `psql` コマンドが必要です。
 
